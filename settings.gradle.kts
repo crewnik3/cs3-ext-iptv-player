@@ -1,10 +1,10 @@
 pluginManagement {
     repositories {
+        maven { url = uri("https://jitpack.io") }
+        maven { url = uri("https://airbot.moe/maven") }
         google()
         gradlePluginPortal()
         mavenCentral()
-        maven { url = uri("https://airbot.moe/maven") }
-        maven { url = uri("https://jitpack.io") }
     }
 }
 
@@ -14,6 +14,7 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven { url = uri("https://jitpack.io") }
+        maven { url = uri("https://airbot.moe/maven") }
     }
 }
 
