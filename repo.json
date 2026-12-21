@@ -1,0 +1,11 @@
+{
+  "repoName": "IPTVPlayer BYOP",
+  "repoOwner": "crewnik3",
+  "repoUrl": "https://github.com/crewnik3/cs3-ext-iptv-player/",
+  "repoJsonVersion": "5298",
+  "repoJsonDate": "2024-03-14",
+  "cs3Url": "https://play.google.com/store/apps/details?id=com.lagradost.cloudstream3",
+  "repoNameDesc": "BYOP IPTV Player - M3U playlist parser with ClearKey DRM support for MPEG-DASH",
+  "frozen": "False",
+  "repoJsonUrl": "https://raw.githubusercontent.com/crewnik3/cs3-ext-iptv-player/repo.json"
+}
