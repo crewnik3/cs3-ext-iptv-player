@@ -1,23 +1,7 @@
 plugins {
-    id("com.android.application") apply false
-    id("com.lagradost.cloudstream3.gradle") apply false
-    kotlin("android") apply false
-}
-
-subprojects {
-    repositories {
-        mavenCentral()
-        google()
-        maven { url = uri("https://jitpack.io") }
-    }
-}
-
-allprojects {
-    repositories {
-        mavenCentral()
-        google()
-        maven { url = uri("https://jitpack.io") }
-    }
+    id("com.android.application") version "8.1.2" apply false
+    id("org.jetbrains.kotlin.android") version "1.9.22" apply false
+    id("com.lagradost.cloudstream3.gradle") version "1.1.1" apply false
 }
 
 tasks.register("clean", Delete::class) {
