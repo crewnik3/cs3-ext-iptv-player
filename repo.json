@@ -7,5 +7,5 @@
   "cs3Url": "https://play.google.com/store/apps/details?id=com.lagradost.cloudstream3",
   "repoNameDesc": "BYOP IPTV Player - M3U playlist parser with ClearKey DRM support for MPEG-DASH",
   "frozen": "False",
-  "repoJsonUrl": "https://raw.githubusercontent.com/crewnik3/cs3-ext-iptv-player/refs/heads/main/repo.json"
+  "repoJsonUrl": "https://raw.githubusercontent.com/crewnik3/cs3-ext-iptv-player/refs/heads/builds/plugins.json"
 }
