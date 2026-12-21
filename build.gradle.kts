@@ -1,19 +1,25 @@
-/*
- * CloudStream 3 Extension: IPTVPlayer BYOP
- * Borrows from: https://github.com/Cold olmayansoft/cs3-ext-TheMovieDB
- * License: Apache License, Version 2.0
- */
+plugins {
+    id("com.android.application") apply false
+    id("com.lagradost.cloudstream3.gradle") apply false
+    kotlin("android") apply false
+}
 
-pluginManagement {
+subprojects {
     repositories {
-        maven {
-            url = uri("https://airbot.moe/maven")
-        }
         mavenCentral()
         google()
+        maven { url = uri("https://jitpack.io") }
     }
 }
 
-rootProject.name = "IPTVPlayer"
+allprojects {
+    repositories {
+        mavenCentral()
+        google()
+        maven { url = uri("https://jitpack.io") }
+    }
+}
 
-include(":Plugin")
+tasks.register("clean", Delete::class) {
+    delete(rootProject.buildDir)
+}
