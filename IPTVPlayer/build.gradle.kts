@@ -1,7 +1,15 @@
 plugins {
-    android
-    kotlin("android")
-    id("com.lagradost.cloudstream3.gradle")
+    id('com.android.application')
+}
+android {
+    namespace = "com.test"
+    compileSdk = 34
+    defaultConfig {
+        minSdk = 21
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0.0"
+    }
 }
 
 val pluginName: String? by project
