@@ -3,106 +3,87 @@ name: Build CloudStream 3 Extension
 on:
   push:
     branches: [ main ]
-    paths:
-      - '**/*.gradle.kts'
-      - '**/*.kt'
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'repo.json'
-      - 'gradle.properties'
-      - '.github/workflows/*.yml'
   workflow_dispatch:
-    inputs:
-      forceBuild:
-        description: 'Force rebuild even if nothing changed'
-        required: false
-        default: 'false'
-
-env:
-  CS3_VERSION: '5298'
-  BUILD_BRANCH: 'builds'
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      # -------------------------------------------------
+      # 1️⃣  Checkout the repository
+      # -------------------------------------------------
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
           token: ${{ secrets.GITHUB_TOKEN }}
+          repository: crewnik3/cs3-ext-iptv-player
+          persist-credentials: true
 
-      - name: Setup Java
+      # -------------------------------------------------
+      # 2️⃣  Set up Java (required for Gradle)
+      # -------------------------------------------------
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
+          distribution: temurin
+          java-version: 17
 
-      - name: Cache Gradle packages
-        uses: actions/cache@v4
+      # -------------------------------------------------
+      # 3️⃣  Install Gradle (provides the `gradle` command)
+      # -------------------------------------------------
+      - name: Install Gradle
+        uses: gradle/gradle-build-action@v2
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/build.gradle.kts', '**/settings.gradle.kts') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
+          gradle-version: 8.4
 
-      - name: Get Plugin Name and Version
+      # -------------------------------------------------
+      # 4️⃣  Generate the Gradle wrapper (creates gradlew & wrapper files)
+      # -------------------------------------------------
+      - name: Generate Gradle wrapper
+        run: gradle wrapper --gradle-version 8.4
+
+      # -------------------------------------------------
+      # 5️⃣  Make the wrapper script executable
+      # -------------------------------------------------
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      # -------------------------------------------------
+      # 6️⃣  Extract plugin name and version from build.gradle.kts
+      # -------------------------------------------------
+      - name: Extract plugin name and version
         id: plugin-info
         run: |
-          plugin_name="IPTVPlayer"
-          plugin_version="1.0.0"
-          if [ -f "$GITHUB_WORKSPACE/IPTVPlayer/build.gradle.kts" ]; then
-            plugin_name=$(grep -o 'name = \"[^\"]*\"' "$GITHUB_WORKSPACE/IPTVPlayer/build.gradle.kts" | head -1 | sed 's/name = \"\(.*\)\"/\1/')
-            plugin_version=$(grep -o 'version = \"[^\"]*\"' "$GITHUB_WORKSPACE/IPTVPlayer/build.gradle.kts" | head -1 | sed 's/version = \"\(.*\)\"/\1/')
-          fi
-          echo "PLUGIN_NAME=IPTVPlayer" >> $GITHUB_OUTPUT
-          echo "PLUGIN_VERSION=1.0.0" >> $GITHUB_OUTPUT
-      - name: Make gradlew executable
-        run: |
-         chmod +x gradlew
-      
-      - name: Build CloudStream 3 Plugin
-        run: |
-          mkdir -p $GITHUB_WORKSPACE/builds/${{ steps.plugin-info.outputs.PLUGIN_NAME }}
-          ./gradlew build -PpluginName=${{ steps.plugin-info.outputs.PLUGIN_NAME }} -PpluginVersion=${{ steps.plugin-info.outputs.PLUGIN_VERSION }}
-          cd $GITHUB_WORKSPACE/builds/${{ steps.plugin-info.outputs.PLUGIN_NAME }}
-          mkdir -p plugin
-          cat > plugins.json << EOF
-          {
-            "name": "${{ steps.plugin-info.outputs.PLUGIN_NAME }}",
-            "version": "${{ steps.plugin-info.outputs.PLUGIN_VERSION }}",
-            "pluginJsonVersion": "${{ env.CS3_VERSION }}",
-            "repoJsonUrl": "https://raw.githubusercontent.com/${{ github.repository_owner }}/${{ steps.plugin-info.outputs.PLUGIN_NAME }}/repo.json"
-          }
-          EOF
-          "$GITHUB_WORKSPACE/build/outputs/cs3/${{ steps.plugin-info.outputs.PLUGIN_NAME }}-${{ steps.plugin-info.outputs.PLUGIN_VERSION }}.cs3" > extension.cs3
-          cp extension.cs3 plugin/
-          rm extension.cs3
+          plugin_name=$(grep -o 'name = ".*"' IPTVPlayer/build.gradle.kts | head -1 | sed 's/name = "//;s/"//')
+          plugin_version=$(grep -o 'version = ".*"' IPTVPlayer/build.gradle.kts | head -1 | sed 's/version = "//;s/"//')
+          echo "PLUGIN_NAME=$plugin_name" >> $GITHUB_OUTPUT
+          echo "PLUGIN_VERSION=$plugin_version" >> $GITHUB_OUTPUT
 
-      - name: Upload Build Artifact
+      # -------------------------------------------------
+      # 7️⃣  Create the builds directory
+      # -------------------------------------------------
+      - name: Create builds directory
+        run: mkdir -p $GITHUB_WORKSPACE/builds/IPTVPlayer
+
+      # -------------------------------------------------
+      # 8️⃣  Build the CloudStream extension
+      # -------------------------------------------------
+      - name: Build plugin
+        run: |
+          ./gradlew build \
+            -PpluginName=${{ steps.plugin-info.outputs.PLUGIN_NAME }} \
+            -PpluginVersion=${{ steps.plugin-info.outputs.PLUGIN_VERSION }}
+
+      # -------------------------------------------------
+      # 9️⃣  Upload the built artifacts
+      # -------------------------------------------------
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: IPTVPlayer-${{ steps.plugin-info.outputs.PLUGIN_VERSION }}
           path: |
-            $GITHUB_WORKSPACE/builds/${{ steps.plugin-info.outputs.PLUGIN_NAME }}/*.cs3
-            $GITHUB_WORKSPACE/builds/${{ steps.plugin-info.outputs.PLUGIN_NAME }}/plugins.json
+            ${{ github.workspace }}/build/outputs/cs3/IPTVPlayer-*.cs3
+            ${{ github.workspace }}/builds/IPTVPlayer/plugins.json
           retention-days: 30
-
-      - name: Setup Git for Push
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-
-      - name: Push to builds branch
-        run: |
-          cd $GITHUB_WORKSPACE/builds
-          git add -A
-          if [ -n "$(git status --porcelain)" ]; then
-            git commit -m "[bot] Build ${GITHUB_REPOSITORY##*/} v${{ steps.plugin-info.outputs.PLUGIN_VERSION }} - CloudStream 3 extension"
-          else
-            git commit --allow-empty -m "[bot] Build ${GITHUB_REPOSITORY##*/} v${{ steps.plugin-info.outputs.PLUGIN_VERSION }} - CloudStream 3 extension"
-          fi
-          git push -u ${{ env.BUILD_BRANCH }} HEAD:${{ env.BUILD_BRANCH }} || true
