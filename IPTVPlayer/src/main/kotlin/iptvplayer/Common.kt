@@ -18,7 +18,7 @@ val FASTMTRACKER_TEST_STREAMS = listOf(
 val SHAKA_CLEARKEY_TEST_STREAMS = emptyList<String>()
 
 // Default fallback M3U playlist URL (replace with your own)
-const val DEFAULT_M3U_URL = ""
+const val DEFAULT_M3U_URL = "https://raw.githubusercontent.com/sani3122/sanify/refs/heads/main/live_matches.m3u"
 
 // Default headers
 const val DEFAULT_USER_AGENT = "CloudStream3/1.0 (BYOP IPTV Player)"
