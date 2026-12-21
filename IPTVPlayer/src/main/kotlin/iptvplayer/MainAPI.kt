@@ -105,13 +105,15 @@ class IPTVPlayer : MainAPI() {
         ch.userAgent?.let { customHeaders["User-Agent"] = it }
         ch.referer?.let { customHeaders["Referer"] = it }
 
-        if (!ch.keyId.isNullOrBlank() && !ch.key.isNullOrBlank()) {
+        val keyIdBytes = ch.keyId
+        val keyBytes = ch.key
+        if (keyIdBytes != null && keyIdBytes.isNotEmpty() && keyBytes != null && keyBytes.isNotEmpty()) {
             val kidB64 = Base64.encodeToString(
-                ch.keyId.toByteArray(Charsets.UTF_8),
+                keyIdBytes,
                 Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
             )
             val keyB64 = Base64.encodeToString(
-                ch.key.toByteArray(Charsets.UTF_8),
+                keyBytes,
                 Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
             )
             callback.invoke(
