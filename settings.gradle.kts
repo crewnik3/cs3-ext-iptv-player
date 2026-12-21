@@ -18,4 +18,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "IPTVPlayer"
-include(":Plugin")
+include(":IPTVPlayer")
