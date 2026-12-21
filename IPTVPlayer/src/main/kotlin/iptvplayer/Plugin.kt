@@ -1,4 +1,12 @@
 package com.lagradost.cloudstream3.iptvplayer
 
-// Placeholder – the entry point is the MainAPI above
-class PluginKey
+import android.content.Context
+import com.lagradost.cloudstream3.plugins.CloudstreamPlugin
+import com.lagradost.cloudstream3.plugins.Plugin
+
+@CloudstreamPlugin
+class IPTVPlayerPlugin : Plugin() {
+    override fun load(context: Context) {
+        registerMainAPI(IPTVPlayer())
+    }
+}
