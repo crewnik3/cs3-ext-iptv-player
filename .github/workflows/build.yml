@@ -60,7 +60,10 @@ jobs:
           fi
           echo "PLUGIN_NAME=IPTVPlayer" >> $GITHUB_OUTPUT
           echo "PLUGIN_VERSION=1.0.0" >> $GITHUB_OUTPUT
-
+      - name: Make gradlew executable
+        run: |
+         chmod +x gradlew
+      
       - name: Build CloudStream 3 Plugin
         run: |
           mkdir -p $GITHUB_WORKSPACE/builds/${{ steps.plugin-info.outputs.PLUGIN_NAME }}
