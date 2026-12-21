@@ -1,6 +1,6 @@
 package com.lagradost.cloudstream3.iptvplayer
 
-import com.lagradost.cloudstream3.model.TvType
+import com.lagradost.cloudstream3.TvType
 
 // UUID for W3C ClearKey DRM
 const val CLEARKEY_UUID = "org.w3.clearkey"
@@ -8,16 +8,14 @@ const val CLEARKEY_UUID = "org.w3.clearkey"
 // Alternative ClearKey identifier
 const val CLEARKEY_ALTERNATIVE = "clearkey"
 
-// Sample public DASH-IF test streams
+// Sample public DASH-IF / HLS test streams
 val FASTMTRACKER_TEST_STREAMS = listOf(
     "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
     "https://test-streams.mux.dev/mpd/the-orange-blinding.mpd"
 )
 
 // Shaka Laboratory ClearKey test streams
-val SHAKA_CLEARKEY_TEST_STREAMS = listOf(
-    // Publicly available Shaka test vectors
-)
+val SHAKA_CLEARKEY_TEST_STREAMS = emptyList<String>()
 
 // Default fallback M3U playlist URL (replace with your own)
 const val DEFAULT_M3U_URL = ""
