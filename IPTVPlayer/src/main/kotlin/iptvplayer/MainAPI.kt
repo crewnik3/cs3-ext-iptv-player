@@ -1,31 +1,36 @@
 package com.lagradost.cloudstream3.iptvplayer
 
+import android.util.Base64
 import com.lagradost.cloudstream3.*
-import com.lagradost.cloudstream3.utils.XKTS
-import com.lagradost.cloudstream3.utils.Utils
-import com.lagradost.cloudstream3.model.*
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import java.util.concurrent.TimeUnit
+import com.lagradost.cloudstream3.utils.*
+import java.util.UUID
 
-class MainAPI : Plugin() {
-    override val name = "BYOP IPTV Player"
-    override val lang = Lang.ENGLISH
+class IPTVPlayer : MainAPI() {
+    override var name = "BYOP IPTV Player"
+    override var lang = "en"
     override val hasMainPage = true
-    override val tvTypes = setOf(TvType.Live)
-    override val providers = setOf("IPTV")
-    override val connectionType = ConnectionType.Direct
+    override val supportedTypes = setOf(TvType.Live)
 
-    /* In‑memory cache */
     companion object {
-        @Volatile private var channelsCache: List<M3uParser.ChannelEntry>? = null
-        @Volatile private var cacheTimestamp: Long = 0
-        private const val CACHE_TTL_MS = 5 * 60 * 1000  // 5 minutes
+        private val CLEARKEY_SCHEME_UUID: UUID =
+            UUID.fromString("e2719d58-a985-b3c9-781a-b030af78d30e")
+
+        @Volatile
+        private var channelsCache: List<M3uParser.ChannelEntry>? = null
+
+        @Volatile
+        private var cacheTimestamp: Long = 0L
+
+        private const val CACHE_TTL_MS = 5 * 60 * 1000L // 5 minutes
     }
 
-    private fun isCacheValid() = System.currentTimeMillis() - cacheTimestamp < CACHE_TTL_MS
+    private fun isCacheValid() =
+        System.currentTimeMillis() - cacheTimestamp < CACHE_TTL_MS
+
     private suspend fun loadChannels(): List<M3uParser.ChannelEntry> {
         if (isCacheValid() && channelsCache != null) return channelsCache!!
+        if (DEFAULT_M3U_URL.isBlank()) return emptyList()
+
         val parser = M3uParser()
         val raw = parser.fetchPlaylist(DEFAULT_M3U_URL)
         val channels = parser.parse(raw)
@@ -34,65 +39,108 @@ class MainAPI : Plugin() {
         return channels
     }
 
-    override suspend fun mainPage(req: Request): PageList {
-        val channels = loadChannels()
-        val groups = channels.groupBy { it.groupTitle ?: "Unknown" }
-        return PageList(groups.map { (g, list) ->
-            PageListElement(g, list.map { it.name })
-        })
-    }
-
-    override suspend fun search(query: String, page: Int): PageList {
-        val channels = loadChannels()
-        val matched = channels.filter {
-            it.name.contains(query, true) ||
-                    (it.groupTitle?.contains(query, true) ?: false)
+    private fun M3uParser.ChannelEntry.toSearchResponse(): LiveSearchResponse {
+        val id = this.tvgId?.ifBlank { null } ?: this.name
+        return newLiveSearchResponse(
+            name = this.name,
+            url = id,
+            type = TvType.Live
+        ) {
+            this.posterUrl = this@toSearchResponse.logoUrl
         }
-        val groups = matched.groupBy { it.groupTitle ?: "Unknown" }
-        return PageList(groups.map { (g, list) ->
-            PageListElement(g, list.map { it.name })
-        })
     }
 
-    override suspend fun resolve(id: String, url: String): LoadResponse {
+    override suspend fun getMainPage(
+        page: Int,
+        request: MainPageRequest
+    ): HomePageResponse {
         val channels = loadChannels()
-        val ch = channels.find { it.name == id || it.tvgId == id }
-            ?: throw Exception("Channel not found: $id")
-        return LiveStreamLoadResponse(
-            ch.name,
-            ch.logoUrl,
-            id = ch.tvgId,
-            url = ch.url
-        )
-    }
-
-    override suspend fun load(id: String, url: String): List<VideoLink> {
-        val channels = loadChannels()
-        val ch = channels.find { it.name == id || it.tvgId == id }
-            ?: throw Exception("Channel not found: $id")
-        return listOf(parseLink(ch))
-    }
-
-    /** Build proper CloudStream link object */
-    private fun parseLink(ch: M3uParser.ChannelEntry): VideoLink {
-        val url = ch.url
-        val isDash = url.endsWith(".mpd", ignoreCase = true)
-        val custom = mutableMapOf<String, String>()
-        ch.userAgent?.let { custom["User-Agent"] = it }
-        ch.referer?.let { custom["Referer"] = it }
-
-        // ClearKey‑driven stream
-        if (ch.keyId != null && ch.key != null) {
-            val kid = Base64.encodeToString(ch.keyId, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
-            val key = Base64.encodeToString(ch.key, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
-            return newDrmExtractorLink(
-                url,
-                CLEARKEY_UUID,
-                mapOf("kid" to kid, "key" to key),
-                custom
+        val groups = channels.groupBy { it.groupTitle?.ifBlank { null } ?: "Channels" }
+        val rows = groups.map { (group, list) ->
+            HomePageList(
+                name = group,
+                list = list.map { it.toSearchResponse() }
             )
         }
+        return newHomePageResponse(rows, hasNext = false)
+    }
 
-        return if (isDash) newStreamingLink(url, custom) else streamingUrlLink(url, custom)
+    override suspend fun search(query: String): List<SearchResponse> {
+        val channels = loadChannels()
+        return channels.filter {
+            it.name.contains(query, ignoreCase = true) ||
+                (it.groupTitle?.contains(query, ignoreCase = true) ?: false)
+        }.map { it.toSearchResponse() }
+    }
+
+    override suspend fun load(url: String): LoadResponse {
+        val channels = loadChannels()
+        val ch = channels.find { it.tvgId == url || it.name == url }
+            ?: throw ErrorLoadingException("Channel not found: $url")
+
+        return newLiveStreamLoadResponse(
+            name = ch.name,
+            url = url,
+            dataUrl = url
+        ) {
+            this.posterUrl = ch.logoUrl
+            this.plot = ch.groupTitle
+        }
+    }
+
+    override suspend fun loadLinks(
+        data: String,
+        isCasting: Boolean,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        val channels = loadChannels()
+        val ch = channels.find { it.tvgId == data || it.name == data } ?: return false
+
+        val streamUrl = ch.url
+        val isDash = streamUrl.contains(".mpd", ignoreCase = true)
+        val linkType = if (isDash) ExtractorLinkType.DASH else ExtractorLinkType.M3U8
+
+        val customHeaders = mutableMapOf<String, String>()
+        ch.userAgent?.let { customHeaders["User-Agent"] = it }
+        ch.referer?.let { customHeaders["Referer"] = it }
+
+        if (!ch.keyId.isNullOrBlank() && !ch.key.isNullOrBlank()) {
+            val kidB64 = Base64.encodeToString(
+                ch.keyId.toByteArray(Charsets.UTF_8),
+                Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+            )
+            val keyB64 = Base64.encodeToString(
+                ch.key.toByteArray(Charsets.UTF_8),
+                Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+            )
+            callback.invoke(
+                newDrmExtractorLink(
+                    source = name,
+                    name = ch.name,
+                    url = streamUrl,
+                    type = linkType,
+                    uuid = CLEARKEY_SCHEME_UUID
+                ) {
+                    this.referer = ch.referer ?: ""
+                    this.headers = customHeaders
+                    this.kid = kidB64
+                    this.key = keyB64
+                }
+            )
+        } else {
+            callback.invoke(
+                newExtractorLink(
+                    source = name,
+                    name = ch.name,
+                    url = streamUrl,
+                    type = linkType
+                ) {
+                    this.referer = ch.referer ?: ""
+                    this.headers = customHeaders
+                }
+            )
+        }
+        return true
     }
 }
