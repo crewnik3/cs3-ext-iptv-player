@@ -40,10 +40,9 @@ class IPTVPlayer : MainAPI() {
     }
 
     private fun M3uParser.ChannelEntry.toSearchResponse(): LiveSearchResponse {
-        val id = this.tvgId?.ifBlank { null } ?: this.name
         return newLiveSearchResponse(
             name = this.name,
-            url = id,
+            url = this.url,
             type = TvType.Live
         ) {
             this.posterUrl = this@toSearchResponse.logoUrl
@@ -59,7 +58,8 @@ class IPTVPlayer : MainAPI() {
         val rows = groups.map { (group, list) ->
             HomePageList(
                 name = group,
-                list = list.map { it.toSearchResponse() }
+                list = list.map { it.toSearchResponse() },
+                isHorizontalImages = true
             )
         }
         return newHomePageResponse(rows, hasNext = false)
@@ -73,15 +73,25 @@ class IPTVPlayer : MainAPI() {
         }.map { it.toSearchResponse() }
     }
 
+    private fun findChannel(
+        channels: List<M3uParser.ChannelEntry>,
+        id: String
+    ): M3uParser.ChannelEntry? {
+        val clean = id.replace(Regex("^(NONE/)+"), "").trim()
+        return channels.find {
+            it.url == id || it.url == clean || it.tvgId == clean || it.name == clean
+        }
+    }
+
     override suspend fun load(url: String): LoadResponse {
         val channels = loadChannels()
-        val ch = channels.find { it.tvgId == url || it.name == url }
+        val ch = findChannel(channels, url)
             ?: throw ErrorLoadingException("Channel not found: $url")
 
         return newLiveStreamLoadResponse(
             name = ch.name,
-            url = url,
-            dataUrl = url
+            url = ch.url,
+            dataUrl = ch.url
         ) {
             this.posterUrl = ch.logoUrl
             this.plot = ch.groupTitle
@@ -95,7 +105,7 @@ class IPTVPlayer : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ): Boolean {
         val channels = loadChannels()
-        val ch = channels.find { it.tvgId == data || it.name == data } ?: return false
+        val ch = findChannel(channels, data) ?: return false
 
         val streamUrl = ch.url
         val isDash = streamUrl.contains(".mpd", ignoreCase = true)
