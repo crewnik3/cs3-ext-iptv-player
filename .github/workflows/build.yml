@@ -42,7 +42,7 @@ jobs:
       # 4️⃣  Generate the Gradle wrapper (creates gradlew & wrapper files)
       # -------------------------------------------------
       - name: Generate Gradle wrapper
-        run: gradle wrapper --gradle-version 8.4
+        run: gradle wrapper --gradle-version 8.7
 
       # -------------------------------------------------
       # 5️⃣  Make the wrapper script executable
