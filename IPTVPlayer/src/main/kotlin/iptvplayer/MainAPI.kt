@@ -108,7 +108,9 @@ class IPTVPlayer : MainAPI() {
         val ch = findChannel(channels, data) ?: return false
 
         val streamUrl = ch.url
-        val isDash = streamUrl.contains(".mpd", ignoreCase = true)
+        val isDash = streamUrl.contains(".mpd", ignoreCase = true) ||
+            ch.manifestType.equals("mpd", ignoreCase = true) ||
+            (ch.keyId != null && ch.key != null)
         val linkType = if (isDash) ExtractorLinkType.DASH else ExtractorLinkType.M3U8
 
         val customHeaders = mutableMapOf<String, String>()
